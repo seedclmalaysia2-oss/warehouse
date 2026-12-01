@@ -5,6 +5,7 @@ import { readDocSheets } from "@/lib/consignment/doc-read";
 import { saveDocs } from "@/lib/consignment/doc-store";
 import { CSR_ONLY, withoutReturns } from "@/lib/consignment/return-apply";
 import { loadCsgOutlets } from "@/lib/consignment/store";
+import { placeUploaded } from "@/lib/consignment/unlisted";
 
 const MAX_BYTES = 4 * 1024 * 1024; // Vercel caps request bodies at 4.5 MB
 export const maxDuration = 120;
@@ -15,7 +16,8 @@ export const maxDuration = 120;
  * up, so each lands on its own outlet without being told which. A CSG is only
  * ever stored once: pages repeating a number are merged, a page printed twice is
  * counted once, and a number that is already stored is replaced, not added again.
- * One file per request, so a long batch can report file by file.
+ * One file per request, so a long batch can report file by file. A file with a
+ * single CSG that no outlet lists is also added to the store named on it.
  */
 export async function POST(req: Request) {
   const denied = await guardDept();
@@ -48,6 +50,10 @@ export async function POST(req: Request) {
     const boxes = new Map(parsed.docs.map(d => [docKey(d.csgNo), d.lines.reduce((s, l) => s + l.qty, 0)]));
     const rows = results.map(r => ({ ...r, boxes: boxes.get(docKey(r.csgNo)) ?? 0, outlets: where.get(docKey(r.csgNo)) ?? [] }));
 
+    // Page exports hold many old CSGs, some left off the workbook on purpose, so only a single one is added.
+    const placed = rows.length === 1 && !rows[0].outlets.length ? await placeUploaded(rows[0].csgNo) : null;
+    if (placed) rows[0].outlets = [placed.outlet];
+
     // How many CSGs went to each outlet, for the summary.
     const perOutlet = new Map<string, number>();
     for (const r of rows) for (const o of r.outlets) perOutlet.set(o, (perOutlet.get(o) ?? 0) + 1);
@@ -60,6 +66,7 @@ export async function POST(req: Request) {
       unchanged: rows.filter(r => r.status === "unchanged").length,
       replaced: rows.filter(r => r.status === "updated").map(r => ({ csgNo: r.csgNo, was: r.was ?? "" })),
       noOutlet: rows.filter(r => !r.outlets.length).map(r => r.csgNo),
+      placed: placed ? [placed] : [],
       outlets: [...perOutlet].map(([name, csgs]) => ({ name, csgs })).sort((a, b) => a.name.localeCompare(b.name)),
       warnings: parsed.warnings,
     });

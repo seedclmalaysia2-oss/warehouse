@@ -11,9 +11,15 @@ this file and out of commit messages.
 ## Cause
 
 Outlets come from the stock lines of the current workbook. The general CSG uploads
-(`/api/consignment/docs` and `/docs/multi`) only file the document. When the
-workbook lists neither the CSG number nor the store, the file is saved but no
-outlet shows it, so search finds nothing.
+(`/api/consignment/docs` and `/docs/multi`) file the document. When the workbook
+does not list the CSG number, no outlet shows it until it is added to a store.
+
+A file holding **one** CSG is added by itself (`placeUploaded`). It is left for the
+steps below when the file names no store, the name only partly matches an existing
+store, or the store is new and the document's salesperson is not one the workbook
+knows. Files holding many CSGs are never added by themselves.
+
+For a single CSG still waiting, uploading its file again runs the automatic step.
 
 ## Resolve it in the app
 
@@ -44,7 +50,7 @@ and the file can be restored from Deleted files.
 
 | Part | File |
 |---|---|
-| Which saved files are on no store; adding one | `src/lib/consignment/unlisted.ts` |
+| Which saved files are on no store; adding one, by hand or on upload | `src/lib/consignment/unlisted.ts` |
 | Route | `src/app/api/consignment/unlisted/route.ts` |
 | Panel on the Outlets page | `src/components/consignment/unlisted-csgs.tsx` |
 | Writing the stock lines | `addOutletLines` in `src/lib/consignment/store.ts` |

@@ -31,6 +31,51 @@ export async function loadUnlisted(): Promise<UnlistedCsg[]> {
   }
 }
 
+/** The stored CSG with this number, with the lines on it. */
+async function findDoc(key: string) {
+  const hit = (await prisma.consignmentDoc.findMany({ select: { id: true, csgNo: true } }))
+    .find(d => isCsg(d.csgNo) && docKey(d.csgNo) === key);
+  return hit
+    ? prisma.consignmentDoc.findUnique({ where: { id: hit.id }, include: { lines: { select: { description: true, qty: true } } } })
+    : null;
+}
+
+/** A CSG that an upload put on a store by itself. */
+export type Placed = { csgNo: string; outlet: string; outletKey: string; owner: string; isNew: boolean; units: number };
+
+const squash = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+/**
+ * A file that holds one CSG is a deliberate upload of that CSG, so it goes onto
+ * the store named on it without being asked. Returns null, leaving it for the
+ * Outlets page, whenever the document does not settle the question: no store on
+ * it, a name that only partly matches a store (the ERP cuts names short), or a
+ * new store whose salesman the workbook does not know. Never throws: the file is
+ * already saved by then.
+ */
+export async function placeUploaded(csgNo: string): Promise<Placed | null> {
+  try {
+    const doc = await findDoc(docKey(csgNo));
+    const snap = await loadSnapshot();
+    if (!doc || !snap) return null;
+    const want = squash(doc.toCounter);
+    if (!want) return null;
+
+    const stores = [...snap.outlets, ...snap.lines];
+    const known = stores.find(s => squash(s.outlet) === want);
+    if (!known && stores.some(s => { const have = squash(s.outlet); return have && (have.startsWith(want) || want.startsWith(have)); })) return null;
+    const owner = stores.find(s => s.owner && squash(s.owner) === squash(doc.salesperson))?.owner ?? "";
+
+    const added = await addUnlisted({ csgNo: doc.csgNo, store: known?.outlet ?? doc.toCounter, owner });
+    return {
+      csgNo: added.csgNo, outlet: added.outlet, outletKey: added.outletKey, isNew: added.isNew, units: added.units,
+      owner: known?.owner ?? owner,
+    };
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Put a stored CSG on a store. A store already listed keeps its own name,
  * salesman and place; a new one needs a salesman the workbook knows.
@@ -40,8 +85,7 @@ export async function addUnlisted(input: { csgNo: string; store: string; owner: 
   const name = clean(input.store);
   if (!name || name.length > 80) throw new UnlistedError("Enter the store name (80 letters at most).");
 
-  const doc = (await prisma.consignmentDoc.findMany({ include: { lines: { select: { description: true, qty: true } } } }))
-    .find(d => isCsg(d.csgNo) && docKey(d.csgNo) === key);
+  const doc = await findDoc(key);
   if (!doc) throw new UnlistedError("That CSG file is no longer stored. Upload it again.");
   const at = (await loadCsgOutlets()).get(key);
   if (at) throw new UnlistedError(`${doc.csgNo} is already listed at ${at.join(", ")}.`);
