@@ -110,8 +110,8 @@ export function MultiCsgUpload({ onClose }: { onClose?: () => void }) {
                 </p>
                 {noOutlet.length > 0 && (
                   <p className="mt-1 text-warn">
-                    {n(noOutlet.length, "CSG")} not in the workbook, so no outlet shows {noOutlet.length === 1 ? "it" : "them"} yet: {noOutlet.slice(0, 12).join(", ")}{noOutlet.length > 12 ? ` and ${noOutlet.length - 12} more` : ""}.
-                    {noOutlet.length === 1 ? " It is" : " They are"} stored and will appear once the workbook lists {noOutlet.length === 1 ? "it" : "them"}.
+                    {n(noOutlet.length, "CSG")} not in the workbook, so no outlet shows {noOutlet.length === 1 ? "it" : "them"} yet: {noOutlet.slice(0, 12).join(", ")}{noOutlet.length > 12 ? ` and ${noOutlet.length - 12} more` : ""}.{" "}
+                    <a href="/consignment/outlets" className="font-semibold underline">Add {noOutlet.length === 1 ? "it" : "them"} to a store on the Outlets page</a>.
                   </p>
                 )}
                 {twice.length > 0 && (

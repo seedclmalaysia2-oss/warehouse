@@ -4,6 +4,7 @@ import { DocError, parseCsgDocs, type ParsedDocs } from "@/lib/consignment/doc-p
 import { readDocSheets } from "@/lib/consignment/doc-read";
 import { saveDocs } from "@/lib/consignment/doc-store";
 import { CSR_ONLY, withoutReturns } from "@/lib/consignment/return-apply";
+import { loadCsgOutlets } from "@/lib/consignment/store";
 
 const MAX_BYTES = 4 * 1024 * 1024; // Vercel caps request bodies at 4.5 MB
 
@@ -52,8 +53,10 @@ export async function POST(req: Request) {
   const by = access.kind === "ok" ? access.staff.email : "unknown";
   try {
     const { saved, replaced } = await saveDocs(parsed.docs, file.name, by);
+    const listed = await loadCsgOutlets();
     return Response.json({
       ok: true, saved, replaced, warnings: parsed.warnings,
+      noOutlet: parsed.docs.filter(d => listed.size && !listed.has(docKey(d.csgNo))).map(d => d.csgNo),
       docs: parsed.docs.map(d => ({ csgNo: d.csgNo, toCounter: d.toCounter, boxes: d.lines.reduce((s, l) => s + l.qty, 0) })),
     });
   } catch {

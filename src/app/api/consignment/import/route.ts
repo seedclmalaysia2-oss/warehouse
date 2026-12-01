@@ -31,7 +31,7 @@ export async function POST(req: Request) {
     const saved = await importConsignment(parsed, file.name, by);
     return Response.json({
       ok: true, ...saved,
-      sheets: parsed.sheets, ignoredSheets: parsed.ignoredSheets, warnings: parsed.warnings,
+      sheets: parsed.sheets, ignoredSheets: parsed.ignoredSheets,
     });
   } catch {
     return Response.json({ error: "Could not save. Check that the consignment tables have been created (0004 SQL)." }, { status: 500 });

@@ -6,6 +6,8 @@ import {
 } from "@/lib/consignment/analyze";
 import { FilterSelects, fieldCls, filterOptions } from "./filter-selects";
 import { NO_COL_FILTERS, OutletTable, type ColFilters, type ColOptions, type Sort, type SortKey } from "./outlet-table";
+import { UnlistedCsgs } from "./unlisted-csgs";
+import type { UnlistedCsg } from "@/lib/consignment/unlisted";
 
 type Status = "all" | "holding" | "refresh" | "old" | "clearance" | "missing" | "empty";
 
@@ -51,11 +53,13 @@ function stateQuery(s: ListState): string {
   return p.toString();
 }
 
-export function OutletList({ lines, outlets, today, docNos, initial }: {
+export function OutletList({ lines, outlets, today, docNos, unlisted, initial }: {
   lines: Line[];
   outlets: OutletRef[];
   today: string;
   docNos: string[];
+  /** Stored CSG files that no outlet lists. */
+  unlisted: UnlistedCsg[];
   /** The query string the page was opened with. */
   initial: string;
 }) {
@@ -76,6 +80,8 @@ export function OutletList({ lines, outlets, today, docNos, initial }: {
   const filtered = useMemo(() => aged.filter(l => matches(l, filters)), [aged, filters]);
   const rows = useMemo(() => buildOutletRows(filtered, outlets, filters), [filtered, outlets, filters]);
   const options = useMemo(() => filterOptions(lines, outlets), [lines, outlets]);
+  // Every store a stored CSG could be added to, including those added by upload.
+  const stores = useMemo<OutletRef[]>(() => [...outlets, ...lines], [lines, outlets]);
 
   const statuses = useMemo<{ key: Status; label: string; test: (r: OutletRow) => boolean }[]>(() => [
     { key: "all", label: "All outlets", test: () => true },
@@ -188,6 +194,10 @@ export function OutletList({ lines, outlets, today, docNos, initial }: {
           </button>
         ))}
       </div>
+
+      <UnlistedCsgs
+        items={unlisted} stores={stores} owners={[...options.owners, ...options.accounts]} needle={q.trim().toLowerCase()}
+      />
 
       {visible.length === 0 ? (
         <p className="rounded-xl border border-line bg-quiet px-4 py-8 text-center text-sm text-ink-2">

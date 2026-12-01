@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 
 type Row =
   | { name: string; state: "waiting" | "sending" }
-  | { name: string; state: "ok"; docs: { csgNo: string; toCounter: string; boxes: number }[]; warnings: string[] }
+  | { name: string; state: "ok"; docs: { csgNo: string; toCounter: string; boxes: number }[]; noOutlet: string[]; warnings: string[] }
   | { name: string; state: "error"; error: string };
 
 export function DocUploadBox() {
@@ -27,7 +27,7 @@ export function DocUploadBox() {
         const res = await fetch("/api/consignment/docs", { method: "POST", body });
         const json = await res.json().catch(() => ({}));
         set(i, res.ok
-          ? { name: files[i].name, state: "ok", docs: json.docs ?? [], warnings: json.warnings ?? [] }
+          ? { name: files[i].name, state: "ok", docs: json.docs ?? [], noOutlet: json.noOutlet ?? [], warnings: json.warnings ?? [] }
           : { name: files[i].name, state: "error", error: json.error ?? "Upload failed." });
       } catch {
         set(i, { name: files[i].name, state: "error", error: "Upload failed. Check your connection and try again." });
@@ -81,6 +81,12 @@ export function DocUploadBox() {
                       <span className="text-ok">
                         Saved {r.docs.map(d => `${d.csgNo} (${d.boxes} boxes${d.toCounter ? `, ${d.toCounter}` : ""})`).join(", ")}
                       </span>
+                      {r.noOutlet.length > 0 && (
+                        <p className="mt-0.5 text-warn">
+                          {r.noOutlet.join(", ")}: not in the workbook, so no outlet shows {r.noOutlet.length === 1 ? "it" : "them"} yet.{" "}
+                          <a href="/consignment/outlets" className="font-semibold underline">Add {r.noOutlet.length === 1 ? "it" : "them"} to a store on the Outlets page</a>.
+                        </p>
+                      )}
                       {r.warnings.length > 0 && (
                         <ul className="mt-0.5 list-disc pl-5 text-warn">{r.warnings.map((w, j) => <li key={j}>{w}</li>)}</ul>
                       )}

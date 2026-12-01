@@ -1,6 +1,7 @@
 import { todayISO } from "@/lib/consignment/analyze";
 import { loadSnapshot, type Snapshot } from "@/lib/consignment/store";
 import { loadDocNumbers } from "@/lib/consignment/doc-store";
+import { loadUnlisted } from "@/lib/consignment/unlisted";
 import { PageHeader } from "@/components/page-header";
 import { OutletList } from "@/components/consignment/outlet-list";
 import { WorkbookDialog } from "@/components/consignment/workbook-dialog";
@@ -15,7 +16,7 @@ export default async function OutletsPage({ searchParams }: { searchParams: Prom
   } catch {
     snap = null;
   }
-  const docNos = snap ? await loadDocNumbers() : [];
+  const [docNos, unlisted] = snap ? await Promise.all([loadDocNumbers(), loadUnlisted()]) : [[], []];
 
   const initial = new URLSearchParams();
   for (const [k, v] of Object.entries(await searchParams)) {
@@ -31,7 +32,7 @@ export default async function OutletsPage({ searchParams }: { searchParams: Prom
         </a>
       </PageHeader>
       {snap ? (
-        <OutletList lines={snap.lines} outlets={snap.outlets} today={todayISO()} docNos={docNos} initial={initial.toString()} />
+        <OutletList lines={snap.lines} outlets={snap.outlets} today={todayISO()} docNos={docNos} unlisted={unlisted} initial={initial.toString()} />
       ) : (
         <div className="needs">
           <strong>No consignment data yet.</strong>
