@@ -88,7 +88,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ key: string }>
     const by = access.kind === "ok" ? access.staff.email : "unknown";
     await saveDocs([...filed, ...added], file.name, by);
     if (added.length) await addOutletLines({ outlet: known.outlet, owner: known.owner, state: known.state, town: known.town }, added);
-    if (added.length) warnings.push("The CSGs added here are not in the workbook. Add them there too, or the next workbook upload will remove them.");
+    if (added.length) warnings.push("The CSGs added here are not in the workbook. They stay on this outlet after the next workbook upload; add them to the workbook too so it stays complete.");
 
     const out: OutletUploadResult = {
       ok: true,

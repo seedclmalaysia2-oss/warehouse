@@ -143,6 +143,16 @@ const cleanOutlet = (name: string) => name.replace(/\s+/g, " ").trim();
 export function normalizeProduct(label: string): { product: string; family: string } {
   const u = label.replace(/\s+/g, " ").trim().toUpperCase();
   const out = (product: string, family: string) => ({ product, family });
+  // ERP documents name Eye Coffret by stock code ("ECR10-M RICH MAKE"); put each
+  // under the workbook's colour group.
+  const code = u.match(/^EC(R|B|N|F|W|ST|S|DW|MS|LV)\d{2}(?:-M)?\b\s*(.*)$/);
+  if (code && !/TORIC/.test(u)) {
+    if (["R", "B", "N"].includes(code[1])) return out("Eye Coffret BM · NM · RM", "Eye Coffret");
+    if (["F", "W", "S"].includes(code[1])) return out("Eye Coffret FM · SW · SHM", "Eye Coffret");
+    if (["ST", "DW"].includes(code[1])) return out("Eye Coffret STM · DWM", "Eye Coffret");
+    return out(`Eye Coffret ${title(code[2] || code[1])}`, "Eye Coffret");
+  }
+  if (/^EYE COFFRET.*TORIC/.test(u)) return out("Eye Coffret Toric 10pcs", "Eye Coffret");
   if (/^EC\b/.test(u) || /^EC-/.test(u)) {
     if (/RICH MAKE.*TORIC/.test(u)) return out("Eye Coffret Rich Make Toric", "Eye Coffret");
     if (/TOIC|TORIC/.test(u)) return out("Eye Coffret Toric 10pcs", "Eye Coffret");

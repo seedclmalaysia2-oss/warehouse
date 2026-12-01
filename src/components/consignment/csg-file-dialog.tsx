@@ -2,7 +2,7 @@
 import { useRef } from "react";
 import { MultiCsgUpload } from "./multi-csg-upload";
 
-/** Uploads a file of many CSGs over the overview, next to "Update workbook". */
+/** Uploads CSG files over the overview, next to "Update workbook". */
 export function CsgFileDialog() {
   const ref = useRef<HTMLDialogElement>(null);
   return (

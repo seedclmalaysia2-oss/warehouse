@@ -1,11 +1,14 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import type { Placed } from "@/lib/consignment/unlisted";
+import { PlacedNote } from "./placed-note";
 
 type Done = {
   read: number; added: number; updated: number; unchanged: number;
   replaced: { csgNo: string; was: string }[];
   noOutlet: string[];
+  placed: Placed[];
   outlets: { name: string; csgs: number }[];
   warnings: string[];
 };
@@ -16,9 +19,10 @@ type Row =
 
 const n = (x: number, one: string, many = `${one}s`) => `${x.toLocaleString("en-MY")} ${x === 1 ? one : many}`;
 
-// Files from the ERP's CSG "page" export hold many CSG documents each. Every
+// Takes files with one CSG each, or the ERP's CSG "page" export with many. Every
 // document is filed under its CSG number, so it shows up in Details on the
-// outlet the workbook lists that CSG under.
+// outlet the workbook lists that CSG under. A single CSG the workbook does not
+// list is added to the store named on it.
 export function MultiCsgUpload({ onClose }: { onClose?: () => void }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -39,7 +43,7 @@ export function MultiCsgUpload({ onClose }: { onClose?: () => void }) {
         const res = await fetch("/api/consignment/docs/multi", { method: "POST", body });
         const json = await res.json().catch(() => ({}));
         set(i, res.ok
-          ? { name: files[i].name, state: "ok", read: json.read ?? 0, added: json.added ?? 0, updated: json.updated ?? 0, unchanged: json.unchanged ?? 0, replaced: json.replaced ?? [], noOutlet: json.noOutlet ?? [], outlets: json.outlets ?? [], warnings: json.warnings ?? [] }
+          ? { name: files[i].name, state: "ok", read: json.read ?? 0, added: json.added ?? 0, updated: json.updated ?? 0, unchanged: json.unchanged ?? 0, replaced: json.replaced ?? [], noOutlet: json.noOutlet ?? [], placed: json.placed ?? [], outlets: json.outlets ?? [], warnings: json.warnings ?? [] }
           : { name: files[i].name, state: "error", error: json.error ?? "Upload failed." });
       } catch {
         set(i, { name: files[i].name, state: "error", error: "Upload failed. Check your connection and try again." });
@@ -64,7 +68,7 @@ export function MultiCsgUpload({ onClose }: { onClose?: () => void }) {
       <div className={onClose ? "flex flex-col gap-3" : "flex flex-wrap items-start justify-between gap-x-6 gap-y-2"}>
         <div>
           <div className="flex items-center justify-between gap-4">
-            <h2 id="multi-csg-h" className="font-display text-lg font-semibold text-ink">Upload a file of many CSGs</h2>
+            <h2 id="multi-csg-h" className="font-display text-lg font-semibold text-ink">Upload CSG files</h2>
             {onClose && (
               <button
                 type="button" onClick={onClose}
@@ -75,9 +79,9 @@ export function MultiCsgUpload({ onClose }: { onClose?: () => void }) {
             )}
           </div>
           <p className="mt-0.5 max-w-[62ch] text-sm text-ink-2">
-            One Excel file can hold many CSGs, one after another (the ERP&apos;s CSG page export). Each CSG in it is filed to
-            its own outlet by its number and shows under Details there. A CSG is kept once: one that is already stored is
-            not added again.
+            A file can hold one CSG or many (the ERP&apos;s CSG page export). Each CSG is filed to its outlet by its number
+            and shows under Details there. A file with one CSG that the workbook does not list yet is added to the store
+            named on it. A CSG is kept once, however often it is uploaded.
           </p>
         </div>
         <label
@@ -108,10 +112,11 @@ export function MultiCsgUpload({ onClose }: { onClose?: () => void }) {
                   {sum("updated") > 0 && <>, {n(sum("updated"), "CSG")} updated</>}
                   {sum("unchanged") > 0 && <>, {n(sum("unchanged"), "CSG")} already stored and unchanged</>}.
                 </p>
+                <PlacedNote items={ok.flatMap(r => r.placed)} />
                 {noOutlet.length > 0 && (
                   <p className="mt-1 text-warn">
-                    {n(noOutlet.length, "CSG")} not in the workbook, so no outlet shows {noOutlet.length === 1 ? "it" : "them"} yet: {noOutlet.slice(0, 12).join(", ")}{noOutlet.length > 12 ? ` and ${noOutlet.length - 12} more` : ""}.
-                    {noOutlet.length === 1 ? " It is" : " They are"} stored and will appear once the workbook lists {noOutlet.length === 1 ? "it" : "them"}.
+                    {n(noOutlet.length, "CSG")} not in the workbook, so no outlet shows {noOutlet.length === 1 ? "it" : "them"} yet: {noOutlet.slice(0, 12).join(", ")}{noOutlet.length > 12 ? ` and ${noOutlet.length - 12} more` : ""}.{" "}
+                    <a href="/consignment/outlets" className="font-semibold underline">Add {noOutlet.length === 1 ? "it" : "them"} to a store on the Outlets page</a>.
                   </p>
                 )}
                 {twice.length > 0 && (

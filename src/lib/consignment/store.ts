@@ -11,16 +11,33 @@ const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 /**
  * Replace the snapshot with a freshly parsed workbook. The workbook is the
  * source of truth and is edited in place, so each upload supersedes the last:
- * re-uploading is always safe and never double counts.
+ * re-uploading is always safe and never double counts. The one thing carried
+ * over is stock added by uploading a CSG file, for as long as the workbook does
+ * not list that CSG number anywhere.
  */
 export async function importConsignment(parsed: ParsedConsignment, fileName: string, by: string) {
-  const units = parsed.lines.reduce((s, l) => s + l.qty, 0);
   return prisma.$transaction(async tx => {
+    const listed = new Set(parsed.lines.flatMap(l => (l.csgNo ? [docKey(l.csgNo)] : [])));
+    const refs = new Map(parsed.outlets.map(o => [outletKey(o.outlet), o]));
+    // Only the current snapshot has lines, so this is what was added since the last workbook.
+    const kept = (await tx.consignmentLine.findMany({ where: { sheet: OUTLET_UPLOAD_SHEET } }))
+      .filter(l => l.csgNo && !listed.has(docKey(l.csgNo)))
+      .map(({ id: _id, importId: _old, ...l }) => {
+        // An outlet the workbook now lists takes the workbook's name, salesman and place.
+        const o = refs.get(outletKey(l.outlet));
+        return o ? { ...l, outlet: o.outlet, owner: o.salesperson, state: o.state, town: o.town } : l;
+      });
+    const lineCount = parsed.lines.length + kept.length;
+    const units = [...parsed.lines, ...kept].reduce((s, l) => s + l.qty, 0);
+    const warnings = kept.length
+      ? [...parsed.warnings, `Kept ${[...new Set(kept.map(l => `${l.csgNo} (${l.outlet})`))].join(", ")}: added by upload and not in this workbook.`]
+      : parsed.warnings;
+
     const imp = await tx.consignmentImport.create({
       data: {
-        fileName, outlets: parsed.outlets.length, lines: parsed.lines.length, units,
+        fileName, outlets: parsed.outlets.length, lines: lineCount, units,
         sheets: parsed.sheets.map(s => s.name), ignoredSheets: parsed.ignoredSheets,
-        warnings: parsed.warnings, uploadedBy: by,
+        warnings, uploadedBy: by,
       },
     });
     await tx.consignmentOutlet.createMany({
@@ -35,10 +52,11 @@ export async function importConsignment(parsed: ParsedConsignment, fileName: str
         qty: l.qty, needsRefresh: l.needsRefresh, tag: l.tag,
       })),
     });
+    if (kept.length) await tx.consignmentLine.createMany({ data: kept.map(l => ({ ...l, importId: imp.id })) });
     // Keep the import log, drop the superseded snapshot.
     await tx.consignmentLine.deleteMany({ where: { importId: { not: imp.id } } });
     await tx.consignmentOutlet.deleteMany({ where: { importId: { not: imp.id } } });
-    return { outlets: parsed.outlets.length, lines: parsed.lines.length, units };
+    return { outlets: parsed.outlets.length, lines: lineCount, units, warnings };
   }, { timeout: 30_000 });
 }
 
@@ -122,13 +140,14 @@ export const OUTLET_UPLOAD_SHEET = "Outlet upload";
 /**
  * Put CSGs the workbook does not list at this outlet on the outlet's page now,
  * one line per product on the document. They are added to the current snapshot,
- * so they show in every total at once; the next workbook upload replaces the
- * snapshot, so the workbook needs the same CSGs added by hand. Re-sending a CSG
- * replaces the line it added before. Throws if no workbook has been uploaded.
+ * so they show in every total at once, and a later workbook upload keeps them
+ * until the workbook lists the CSG itself. An outlet name the workbook does not
+ * have becomes a new outlet. Re-sending a CSG replaces the line it added before.
+ * Throws if no workbook has been uploaded.
  */
 export async function addOutletLines(
   outlet: { outlet: string; owner: string; state: string; town: string },
-  docs: ParsedDoc[],
+  docs: (Pick<ParsedDoc, "csgNo" | "docDate"> & { lines: { description: string; qty: number }[] })[],
 ) {
   const [info] = await recentImports(1);
   if (!info) throw new Error("No workbook has been uploaded yet.");

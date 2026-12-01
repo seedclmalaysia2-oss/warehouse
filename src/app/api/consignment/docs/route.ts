@@ -4,6 +4,8 @@ import { DocError, parseCsgDocs, type ParsedDocs } from "@/lib/consignment/doc-p
 import { readDocSheets } from "@/lib/consignment/doc-read";
 import { saveDocs } from "@/lib/consignment/doc-store";
 import { CSR_ONLY, withoutReturns } from "@/lib/consignment/return-apply";
+import { loadCsgOutlets } from "@/lib/consignment/store";
+import { placeUploaded } from "@/lib/consignment/unlisted";
 
 const MAX_BYTES = 4 * 1024 * 1024; // Vercel caps request bodies at 4.5 MB
 
@@ -52,8 +54,14 @@ export async function POST(req: Request) {
   const by = access.kind === "ok" ? access.staff.email : "unknown";
   try {
     const { saved, replaced } = await saveDocs(parsed.docs, file.name, by);
+    const listed = await loadCsgOutlets();
+    const unlisted = parsed.docs.filter(d => listed.size && !listed.has(docKey(d.csgNo))).map(d => d.csgNo);
+    // A file with a single CSG that no outlet lists goes onto the store named on it.
+    const placed = !expected.length && parsed.docs.length === 1 && unlisted.length ? await placeUploaded(unlisted[0]) : null;
     return Response.json({
       ok: true, saved, replaced, warnings: parsed.warnings,
+      noOutlet: placed ? [] : unlisted,
+      placed: placed ? [placed] : [],
       docs: parsed.docs.map(d => ({ csgNo: d.csgNo, toCounter: d.toCounter, boxes: d.lines.reduce((s, l) => s + l.qty, 0) })),
     });
   } catch {
