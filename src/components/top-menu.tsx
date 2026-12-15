@@ -1,17 +1,18 @@
 "use client";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /**
  * A button in the top bar that opens a panel under it: the app switcher on the left and the account
  * menu on the right. Closes on a click outside or Escape, not on a click inside, so a dialog opened
  * from the panel keeps working.
  */
-export function TopMenu({ button, label, className, panelClass, children }: {
-  button: React.ReactNode; label: string; className: string; panelClass: string; children: React.ReactNode;
+// `id` is fixed by the caller: React's useId can number the panel differently on the server and in
+// the browser (a hydration mismatch); each menu appears once per page.
+export function TopMenu({ id, button, label, className, panelClass, children }: {
+  id: string; button: React.ReactNode; label: string; className: string; panelClass: string; children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
-  const id = useId();
 
   useEffect(() => {
     if (!open) return;

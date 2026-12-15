@@ -46,7 +46,7 @@ export default async function DashLayout({ children }: { children: React.ReactNo
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img className="tb-logo" src="/seed-logo.jpg" alt="SEED contact lens" width={64} height={37} />
           </a>
-          <TopMenu
+          <TopMenu id="tb-apps-panel"
             className="tb-pill tb-app" panelClass="as-panel" label="Warehouse. Switch to another SEED CL app"
             button={<>
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -79,7 +79,7 @@ export default async function DashLayout({ children }: { children: React.ReactNo
           <HomeButton />
         </nav>
         <div className="tb-right">
-          <TopMenu
+          <TopMenu id="tb-user-panel"
             className="tb-who" panelClass="um-panel" label={`Signed in as ${nameCase(who)}. Account menu`}
             button={<>
               <span className="tb-avatar" aria-hidden="true">{initials(who)}</span>
