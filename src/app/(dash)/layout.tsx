@@ -32,6 +32,8 @@ export default async function DashLayout({ children }: { children: React.ReactNo
   if (access.kind === "no-access") return <NoAccess email={access.email} />;
 
   const [exchangeOverdue, build] = await Promise.all([overdueCount(), buildNumber()]);
+  const buildText = build ? buildLabel(build) : "test build";
+  const buildShort = buildText.replace(/^\d{6}\s+/, "");
   const who = access.staff.full_name?.trim() || access.staff.email;
   const role = access.staff.is_admin ? "Admin" : "Warehouse";
 
@@ -72,7 +74,12 @@ export default async function DashLayout({ children }: { children: React.ReactNo
               <span className="as-text"><span className="as-name">{HUB_APP.name}</span><span className="as-hint">{HUB_APP.hint}</span></span>
             </a>
           </TopMenu>
-          <span className="tb-build">{build ? buildLabel(build) : "test build"}</span>
+          {/* On a phone the badge keeps just "build 00215" so it still fits beside the pill;
+              the full label is in the account menu too (GM, 2026-12-17). */}
+          <span className="tb-build" title={buildText}>
+            <span className="tb-build-full">{buildText}</span>
+            <span className="tb-build-short">{buildShort}</span>
+          </span>
           <ThemeToggle icon />
         </div>
         <nav className="tb-nav" aria-label="Top bar">
@@ -93,6 +100,7 @@ export default async function DashLayout({ children }: { children: React.ReactNo
             <div className="um-who">
               <span className="um-name" title={access.staff.email}>{nameCase(who)}</span>
               <span className="um-role">{role}</span>
+              <span className="um-build">Version {buildText}</span>
             </div>
             <ReloadRow />
             <SignOutButton menu className="um-item um-out" />
