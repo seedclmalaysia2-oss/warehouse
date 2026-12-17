@@ -852,6 +852,12 @@ a.submit { display: block; text-align: center; text-decoration: none; }
 @media (max-width: 420px) {
   .tb-pill { padding: 5px 10px; font-size: .75rem; }
   .tb-pill svg:not(.tb-caret) { display: none; }
+  /* Narrow phones: the build badge stays in the first row, so the gaps and logo tighten (GM, 2026-12-17). */
+  .tb { gap: 6px; }
+  .tb-left { gap: 6px; }
+  .tb-logo { width: 40px; height: auto; }
+  .tb-build { padding: 3px 6px; }
+  .tb-right { padding-left: 6px; }
 }
 
 /* App switcher (left) and account menu (right), GM 2026-12-03, same standard as HR: the hub, refresh and
